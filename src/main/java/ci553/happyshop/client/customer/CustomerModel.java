@@ -23,6 +23,7 @@ public class CustomerModel {
 
     private Product searchResult =null; // product found from search
     private final Trolley trolley; // holds the products currently in the customer's trolley
+    public RemoveProductNotifier removeProductNotifier; // popup shown when products are removed at checkout
 
     // Data passed to CustomerView for UI updates (including search, trolley and receipt page)
     private String searchResultImageName = "imageHolder.jpg";
@@ -106,6 +107,7 @@ public class CustomerModel {
 
             if(insufficientProducts.isEmpty()){ // If stock is sufficient for all products
                 //get OrderHub and tell it to make a new Order
+                closeNotifier();
                 OrderHub orderHub =OrderHub.getOrderHub();
                 Order theOrder = orderHub.newOrder(trolley.getProducts());
                 trolley.clear();
@@ -130,13 +132,20 @@ public class CustomerModel {
                 }
                 searchResult =null;
 
-                //TODO
-                // Add the following logic here:
-                // 1. Remove products with insufficient stock from the trolley.
-                // 2. Trigger a message window to notify the customer about the insufficient stock, rather than directly changing displayLaSearchResult.
-                //You can use the provided RemoveProductNotifier class and its showRemovalMsg method for this purpose.
-                //remember close the message window where appropriate (using method closeNotifierWindow() of RemoveProductNotifier class)
-                searchResultProductText = "Checkout failed due to insufficient stock for the following products:\n" + errorMsg.toString();
+                // take the products with not enough stock out of the trolley
+                for(Product p : insufficientProducts){
+                    trolley.removeProduct(p.getProductId());
+                }
+                trolleyContentsText = trolley.getProducts().isEmpty() ? "" : ProductListFormatter.buildString(trolley.getProducts());
+
+                // show the popup, or just show the message if there is no notifier (e.g. in tests)
+                if(removeProductNotifier != null){
+                    removeProductNotifier.showRemovalMsg("Removed from your trolley (not enough stock):\n" + errorMsg);
+                    searchResultProductText = "Some products were removed from your trolley";
+                }
+                else{
+                    searchResultProductText = "Checkout failed due to insufficient stock for the following products:\n" + errorMsg;
+                }
                 System.out.println("stock is not enough");
             }
         }
@@ -167,6 +176,12 @@ public class CustomerModel {
         return new ArrayList<>(grouped.values());
     }
 
+    private void closeNotifier(){
+        if(removeProductNotifier != null){
+            removeProductNotifier.closeNotifierWindow();
+        }
+    }
+
     // removes the item selected in the trolley table
     void removeFromTrolley(){
         String id = cusView.getSelectedTrolleyId();
@@ -181,6 +196,7 @@ public class CustomerModel {
     }
 
     void cancel(){
+        closeNotifier();
         trolley.clear();
         trolleyContentsText ="";
         updateView();
