@@ -95,7 +95,7 @@ public class CustomerView  {
         Label laKeyword = new Label("Keyword:");
         laKeyword.setStyle(UIStyle.labelStyle);
         tfKeyword = new TextField();
-        tfKeyword.setPromptText("Part of pro_desc (opt task)");
+        tfKeyword.setPromptText("eg. TV");
         tfKeyword.setStyle(UIStyle.customerTextFieldStyle);
         HBox hbName = new HBox(10, laKeyword, tfKeyword);
 

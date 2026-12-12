@@ -55,16 +55,12 @@ public class CustomerModel {
     //SELECT productID, description, image, unitPrice,inStock quantity
     void search(){
         String productId = cusView.tfId.getText().trim();
+        String keyword = cusView.tfKeyword.getText().trim();
+
         if(!productId.isEmpty()){
             searchResult = databaseRW.searchProductById(productId); //search database
             if(searchResult != null && searchResult.getStockQuantity()>0){
-                double unitPrice = searchResult.getUnitPrice();
-                String description = searchResult.getProductDescription();
-                int stock = searchResult.getStockQuantity();
-
-                String baseInfo = String.format("Product_Id: %s\n%s,\nPrice: £%.2f", productId, description, unitPrice);
-                String quantityInfo = stock < 100 ? String.format("\n%d units left.", stock) : "";
-                searchResultProductText = baseInfo + quantityInfo;
+                searchResultProductText = productInfo(searchResult);
                 System.out.println(searchResultProductText);
             }
             else{
@@ -72,12 +68,48 @@ public class CustomerModel {
                 searchResultProductText = "No Product was found with ID " + productId;
                 System.out.println("No Product was found with ID " + productId);
             }
-        }else{
+        }
+        else if(!keyword.isEmpty()){
+            // no ID typed, so search by part of the name
+            searchResult = searchByKeyword(keyword);
+            if(searchResult != null){
+                searchResultProductText = productInfo(searchResult);
+            }
+            else{
+                searchResultProductText = "No Product was found for \"" + keyword + "\"";
+            }
+            System.out.println(searchResultProductText);
+        }
+        else{
             searchResult =null;
-            searchResultProductText = "Please type ProductID";
-            System.out.println("Please type ProductID.");
+            searchResultProductText = "Please type a Product ID or a keyword";
+            System.out.println("Please type ProductID or keyword.");
         }
         updateView();
+    }
+
+    // returns the first matching product that is in stock, or null
+    Product searchByKeyword(String keyword){
+        ArrayList<Product> results = databaseRW.searchProductByKeyword(keyword);
+        if(results == null){
+            return null;
+        }
+        for(Product p : results){
+            if(p.getStockQuantity() > 0){
+                return p;
+            }
+        }
+        return null;
+    }
+
+    // text shown under the search box for a product
+    private String productInfo(Product p){
+        String info = String.format("Product_Id: %s\n%s,\nPrice: £%.2f",
+                p.getProductId(), p.getProductDescription(), p.getUnitPrice());
+        if(p.getStockQuantity() < 100){
+            info += String.format("\n%d units left.", p.getStockQuantity());
+        }
+        return info;
     }
 
     void addToTrolley(){
