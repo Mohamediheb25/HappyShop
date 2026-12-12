@@ -88,7 +88,7 @@ public class Main extends Application {
 
         CustomerView cusView = new CustomerView();
         CustomerController cusController = new CustomerController();
-        CustomerModel cusModel = new CustomerModel(databaseRW);
+        CustomerModel cusModel = new OrganizedCustomerModel(databaseRW);
 
         cusView.cusController = cusController;
         cusController.cusModel = cusModel;
