@@ -1,8 +1,11 @@
 package ci553.happyshop.client.customer;
 
+import ci553.happyshop.catalogue.Product;
 import ci553.happyshop.utility.UIStyle;
 import ci553.happyshop.utility.WinPosManager;
 import ci553.happyshop.utility.WindowBounds;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -14,6 +17,8 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
 import javafx.stage.Stage;
+
+import java.util.List;
 
 /**
  * The CustomerView is separated into two sections by a line :
@@ -42,7 +47,8 @@ public class CustomerView  {
     //four UI controls needs updating when program going on
     private ImageView ivProduct; //image area in searchPage
     private Label lbProductText;//product text info in searchPage
-    private TextArea taTrolley; //in trolley Page
+    private TableView<Product> tvTrolley; //in trolley Page, replaced the old TextArea
+    private Label lbTrolleyTotal; // total price under the table
     private TextArea taReceipt;//in receipt page
 
     // Holds a reference to this CustomerView window for future access and management
@@ -127,9 +133,39 @@ public class CustomerView  {
         Label laPageTitle = new Label("🛒🛒  Trolley 🛒🛒");
         laPageTitle.setStyle(UIStyle.labelTitleStyle);
 
-        taTrolley = new TextArea();
-        taTrolley.setEditable(false);
-        taTrolley.setPrefSize(WIDTH/2, HEIGHT-50);
+        // table with one row per product
+        tvTrolley = new TableView<>();
+        tvTrolley.setPrefSize(WIDTH/2, 140);
+        tvTrolley.setPlaceholder(new Label("Your trolley is empty"));
+        tvTrolley.setStyle("-fx-font-size: 13px;");
+
+        TableColumn<Product, String> colId = new TableColumn<>("ID");
+        colId.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductId()));
+        colId.setPrefWidth(50);
+
+        TableColumn<Product, String> colName = new TableColumn<>("Item");
+        colName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductDescription()));
+        colName.setPrefWidth(115);
+
+        TableColumn<Product, String> colQty = new TableColumn<>("Qty");
+        colQty.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().getOrderedQuantity())));
+        colQty.setPrefWidth(40);
+
+        TableColumn<Product, String> colPrice = new TableColumn<>("Price");
+        colPrice.setCellValueFactory(c -> new SimpleStringProperty(
+                String.format("£%.2f", c.getValue().getUnitPrice() * c.getValue().getOrderedQuantity())));
+        colPrice.setPrefWidth(70);
+
+        tvTrolley.getColumns().addAll(colId, colName, colQty, colPrice);
+        // columns fill the table width so there is no horizontal scroll bar
+        tvTrolley.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        lbTrolleyTotal = new Label("Total: £0.00");
+        lbTrolleyTotal.setStyle(UIStyle.labelPriceStyle);
+
+        Button btnRemove = new Button("Remove");
+        btnRemove.setOnAction(this::buttonClicked);
+        btnRemove.setStyle(UIStyle.buttonStyle);
 
         Button btnCancel = new Button("Cancel");
         btnCancel.setOnAction(this::buttonClicked);
@@ -139,14 +175,13 @@ public class CustomerView  {
         btnCheckout.setOnAction(this::buttonClicked);
         btnCheckout.setStyle(UIStyle.buttonStyle);
 
-        HBox hbBtns = new HBox(10, btnCancel,btnCheckout);
-        hbBtns.setStyle("-fx-padding: 15px;");
+        HBox hbBtns = new HBox(10, btnRemove, btnCancel, btnCheckout);
         hbBtns.setAlignment(Pos.CENTER);
 
-        vbTrolleyPage = new VBox(15, laPageTitle, taTrolley, hbBtns);
+        vbTrolleyPage = new VBox(8, laPageTitle, tvTrolley, lbTrolleyTotal, hbBtns);
         vbTrolleyPage.setPrefWidth(COLUMN_WIDTH);
         vbTrolleyPage.setAlignment(Pos.TOP_CENTER);
-        vbTrolleyPage.setStyle("-fx-padding: 15px;");
+        vbTrolleyPage.setStyle("-fx-padding: 10px;");
         return vbTrolleyPage;
     }
 
@@ -187,11 +222,30 @@ public class CustomerView  {
     public void update(String productImageName, String productTextInfo, String trolley, String receipt) {
         ivProduct.setImage(new Image(productImageName));
         lbProductText.setText(productTextInfo);
-        taTrolley.setText(trolley);
         if (!receipt.equals("")) {
             showTrolleyOrReceiptPage(vbReceiptPage);
             taReceipt.setText(receipt);
         }
+    }
+
+    // refreshes the trolley table and the total
+    public void updateTrolleyTable(List<Product> products) {
+        tvTrolley.setItems(FXCollections.observableArrayList(products));
+        tvTrolley.refresh(); // needed so the qty updates when a product is merged
+        double total = 0;
+        for (Product p : products) {
+            total += p.getUnitPrice() * p.getOrderedQuantity();
+        }
+        lbTrolleyTotal.setText(String.format("Total: £%.2f", total));
+    }
+
+    // ID of the row selected in the trolley table, or null if nothing selected
+    String getSelectedTrolleyId() {
+        Product selected = tvTrolley.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return null;
+        }
+        return selected.getProductId();
     }
 
     // Replaces the last child of hbRoot with the specified page.
