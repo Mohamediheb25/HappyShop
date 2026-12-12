@@ -22,7 +22,7 @@ public class CustomerModel {
                                   //Benefits: Flexibility: Easily change the database implementation.
 
     private Product searchResult =null; // product found from search
-    private Trolley trolley =  new Trolley(); // holds the products currently in the customer's trolley
+    private final Trolley trolley; // holds the products currently in the customer's trolley
 
     // Data passed to CustomerView for UI updates (including search, trolley and receipt page)
     private String searchResultImageName = "imageHolder.jpg";
@@ -43,6 +43,12 @@ public class CustomerModel {
     // Dependency Injection via constructor
     public CustomerModel(DatabaseRW databaseRW){
         this.databaseRW = databaseRW;
+        this.trolley = createTrolley();
+    }
+
+    // factory method - subclasses can override this to use a different trolley
+    protected Trolley createTrolley() {
+        return new Trolley();
     }
 
     //SELECT productID, description, image, unitPrice,inStock quantity
@@ -76,8 +82,6 @@ public class CustomerModel {
     void addToTrolley(){
         if(searchResult != null){
             // Add the selected product to the trolley.
-            // Currently this simply appends the product to the end of the list.
-            // TODO: Improve the organisation of the trolley (see class Trolley).
             trolley.addProduct(searchResult);
             // Build a formatted string so the trolley contents can be displayed in the UI
             trolleyContentsText = ProductListFormatter.buildString(trolley.getProducts());
@@ -163,6 +167,19 @@ public class CustomerModel {
         return new ArrayList<>(grouped.values());
     }
 
+    // removes the item selected in the trolley table
+    void removeFromTrolley(){
+        String id = cusView.getSelectedTrolleyId();
+        if(id == null){
+            searchResultProductText = "Select an item in the trolley first";
+        }
+        else if(trolley.removeProduct(id)){
+            searchResultProductText = "Removed product " + id + " from trolley";
+        }
+        trolleyContentsText = trolley.getProducts().isEmpty() ? "" : ProductListFormatter.buildString(trolley.getProducts());
+        updateView();
+    }
+
     void cancel(){
         trolley.clear();
         trolleyContentsText ="";
@@ -185,6 +202,7 @@ public class CustomerModel {
             searchResultImageName = "imageHolder.jpg";
         }
         cusView.update(searchResultImageName, searchResultProductText, trolleyContentsText, receiptContentsText);
+        cusView.updateTrolleyTable(trolley.getProducts());
     }
      // extra notes:
      //Path.toUri(): Converts a Path object (a file or a directory path) to a URI object.
